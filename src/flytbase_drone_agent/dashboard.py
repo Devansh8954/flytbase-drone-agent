@@ -12,10 +12,10 @@ import plotly.express as px
 import plotly.graph_objects as go
 import streamlit as st
 
-from .models import Alert, AlertSeverity, VideoFrame, DEFAULT_ALERT_RULES
-from .simulator import generate_scenario_frames, TelemetrySimulator, VideoFrameSimulator
-from .analyzer import FrameAnalyzer, create_analyzer
-from .indexer import FrameIndexer, create_indexer
+from flytbase_drone_agent.models import Alert, AlertSeverity, VideoFrame, DEFAULT_ALERT_RULES
+from flytbase_drone_agent.simulator import generate_scenario_frames, TelemetrySimulator, VideoFrameSimulator
+from flytbase_drone_agent.analyzer import FrameAnalyzer, create_analyzer
+from flytbase_drone_agent.indexer import FrameIndexer, create_indexer
 
 
 # Page config
