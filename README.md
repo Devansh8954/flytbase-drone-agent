@@ -253,7 +253,8 @@ flytbase-drone-agent/
 
 ## 🎥 Demo Video
 
-*[To be recorded: 5-8 minute walkthrough showing frame processing, alerts, search, timelines, summary, and Q&A]*
+- **Loom Walkthrough**: https://www.loom.com/share/fc6134afb65b4ccc96558670feb56e8b
+- **Live Demo**: https://flytbase-drone-agent-kdcogfv7d35vnfrrrsthjs.streamlit.app/
 
 ---
 
