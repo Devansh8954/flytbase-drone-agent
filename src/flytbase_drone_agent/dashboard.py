@@ -282,7 +282,7 @@ def render_current_frame():
                 with col_a:
                     st.write(f"**Type:** {obj.object_type.value}")
                     if obj.vehicle_type:
-                        st.write(f**Vehicle:** {obj.vehicle_type.value}")
+                        st.write(f"**Vehicle:** {obj.vehicle_type.value}")
                     st.write(f"**Color:** {obj.color or 'N/A'}")
                     st.write(f"**Make/Model:** {obj.make_model or 'N/A'}")
                 with col_b:
