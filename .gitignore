@@ -1,0 +1,10 @@
+data/ 
+__pycache__/ 
+*.pyc 
+.venv/ 
+.egg-info/ 
+.pytest_cache/ 
+uv.lock 
+*.db 
+*.sqlite3 
+chroma/ 
