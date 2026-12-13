@@ -415,19 +415,22 @@ def render_index_tab():
             placeholder="e.g., 'blue truck at garage', 'person at night', 'vehicle entering gate'",
         )
         if query:
-            with st.spinner("Searching..."):
-                results = indexer.semantic_search(query, limit=20)
+            try:
+                with st.spinner("Searching..."):
+                    results = indexer.semantic_search(query, limit=20)
 
-            if results:
-                st.success(f"Found {len(results)} matching frames")
-                for result in results:
-                    frame = result.frame
-                    with st.expander(f"Frame {frame.frame_index} - {frame.timestamp.strftime('%H:%M:%S')} (Score: {result.score:.2%})"):
-                        st.write(frame.description)
-                        if frame.image_path and Path(frame.image_path).exists():
-                            st.image(frame.image_path, width=400)
-            else:
-                st.warning("No matches found")
+                if results:
+                    st.success(f"Found {len(results)} matching frames")
+                    for result in results:
+                        frame = result.frame
+                        with st.expander(f"Frame {frame.frame_index} - {frame.timestamp.strftime('%H:%M:%S')} (Score: {result.score:.2%})"):
+                            st.write(frame.description)
+                            if frame.image_path and Path(frame.image_path).exists():
+                                st.image(frame.image_path, width=400)
+                else:
+                    st.warning("No matches found")
+            except Exception as e:
+                st.warning("Semantic search not available. Generate frames first.")
 
     with time_tab:
         st.subheader("Search by Time Range")
@@ -457,55 +460,61 @@ def render_index_tab():
             location = st.selectbox("Location", ["", "main_gate", "garage", "back_entrance", "loading_dock", "perimeter_north", "perimeter_south", "lobby"])
 
         if st.button("Search Objects"):
-            frames = indexer.search_by_object(
-                object_type=obj_type or None,
-                vehicle_type=vehicle_type or None,
-                color=color or None,
-                location=location or None,
-                limit=50,
-            )
-            st.write(f"Found {len(frames)} frames")
-            for frame in frames[:20]:
-                with st.expander(f"Frame {frame.frame_index} - {frame.timestamp.strftime('%H:%M:%S')}"):
-                    st.write(frame.description)
+            try:
+                frames = indexer.search_by_object(
+                    object_type=obj_type or None,
+                    vehicle_type=vehicle_type or None,
+                    color=color or None,
+                    location=location or None,
+                    limit=50,
+                )
+                st.write(f"Found {len(frames)} frames")
+                for frame in frames[:20]:
+                    with st.expander(f"Frame {frame.frame_index} - {frame.timestamp.strftime('%H:%M:%S')}"):
+                        st.write(frame.description)
+            except Exception:
+                st.warning("Search not available. Generate frames first.")
 
     with semantic_tab:
-        stats = indexer.get_statistics()
-        st.subheader("Index Statistics")
+        try:
+            stats = indexer.get_statistics()
+            st.subheader("Index Statistics")
 
-        col1, col2, col3, col4 = st.columns(4)
-        col1.metric("Total Frames", stats["total_frames"])
-        col2.metric("Total Objects", stats["total_objects"])
-        col3.metric("Total Alerts", stats["total_alerts"])
-        col4.metric("Time Range", f"{stats['time_range']['start'][:16]} to {stats['time_range']['end'][:16]}")
+            col1, col2, col3, col4 = st.columns(4)
+            col1.metric("Total Frames", stats["total_frames"])
+            col2.metric("Total Objects", stats["total_objects"])
+            col3.metric("Total Alerts", stats["total_alerts"])
+            col4.metric("Time Range", f"{stats['time_range']['start'][:16]} to {stats['time_range']['end'][:16]}")
 
-        # Charts
-        if stats["objects_by_type"]:
-            fig = px.pie(
-                values=list(stats["objects_by_type"].values()),
-                names=list(stats["objects_by_type"].keys()),
-                title="Objects by Type"
-            )
-            st.plotly_chart(fig, use_container_width=True)
+            # Charts
+            if stats["objects_by_type"]:
+                fig = px.pie(
+                    values=list(stats["objects_by_type"].values()),
+                    names=list(stats["objects_by_type"].keys()),
+                    title="Objects by Type"
+                )
+                st.plotly_chart(fig, use_container_width=True)
 
-        if stats["objects_by_location"]:
-            fig = px.bar(
-                x=list(stats["objects_by_location"].keys()),
-                y=list(stats["objects_by_location"].values()),
-                title="Objects by Location",
-                labels={"x": "Location", "y": "Count"}
-            )
-            st.plotly_chart(fig, use_container_width=True)
+            if stats["objects_by_location"]:
+                fig = px.bar(
+                    x=list(stats["objects_by_location"].keys()),
+                    y=list(stats["objects_by_location"].values()),
+                    title="Objects by Location",
+                    labels={"x": "Location", "y": "Count"}
+                )
+                st.plotly_chart(fig, use_container_width=True)
 
-        if stats["alerts_by_severity"]:
-            fig = px.bar(
-                x=list(stats["alerts_by_severity"].keys()),
-                y=list(stats["alerts_by_severity"].values()),
-                title="Alerts by Severity",
-                color=list(stats["alerts_by_severity"].keys()),
-                color_discrete_map={"critical": "#ef4444", "warning": "#f59e0b", "info": "#3b82f6"},
-            )
-            st.plotly_chart(fig, use_container_width=True)
+            if stats["alerts_by_severity"]:
+                fig = px.bar(
+                    x=list(stats["alerts_by_severity"].keys()),
+                    y=list(stats["alerts_by_severity"].values()),
+                    title="Alerts by Severity",
+                    color=list(stats["alerts_by_severity"].keys()),
+                    color_discrete_map={"critical": "#ef4444", "warning": "#f59e0b", "info": "#3b82f6"},
+                )
+                st.plotly_chart(fig, use_container_width=True)
+        except Exception:
+            st.info("Statistics not available. Generate frames first.")
 
 
 def render_timeline_tab():
@@ -518,15 +527,19 @@ def render_timeline_tab():
         st.info("Generate frames first to view timelines.")
         return
 
-    # Get all tracked objects
-    with indexer._get_db() as conn:
-        obj_rows = conn.execute(
-            "SELECT DISTINCT object_id, object_type, vehicle_type, color, make_model, location_name "
-            "FROM frame_objects ORDER BY object_id"
-        ).fetchall()
+    try:
+        # Get all tracked objects
+        with indexer._get_db() as conn:
+            obj_rows = conn.execute(
+                "SELECT DISTINCT object_id, object_type, vehicle_type, color, make_model, location_name "
+                "FROM frame_objects ORDER BY object_id"
+            ).fetchall()
 
-    if not obj_rows:
-        st.info("No objects tracked yet.")
+        if not obj_rows:
+            st.info("No objects tracked yet.")
+            return
+    except Exception as e:
+        st.warning("Timeline data not available. Generate frames first.")
         return
 
     # Object selector

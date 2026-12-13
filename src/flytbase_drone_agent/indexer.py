@@ -34,21 +34,26 @@ class FrameIndexer:
         db_path: str | Path = "data/frames.db",
         chroma_path: str | Path = "data/chroma",
         embedding_model: str = "all-MiniLM-L6-v2",
+        in_memory: bool = False,
     ):
         self.db_path = Path(db_path)
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
 
-        self.chroma_path = Path(chroma_path)
-        self.chroma_path.mkdir(parents=True, exist_ok=True)
+        self.in_memory = in_memory or not Path(db_path).parent.exists()
 
-        # Initialize SQLite
+        if self.in_memory:
+            # Use in-memory ChromaDB for cloud deployment
+            self.chroma_client = chromadb.Client(Settings(anonymized_telemetry=False))
+        else:
+            self.chroma_path = Path(chroma_path)
+            self.chroma_path.mkdir(parents=True, exist_ok=True)
+            self.chroma_client = chromadb.PersistentClient(
+                path=str(self.chroma_path),
+                settings=Settings(anonymized_telemetry=False),
+            )
+
+        # Initialize SQLite (creates tables if not exist)
         self._init_sqlite()
-
-        # Initialize ChromaDB for semantic search
-        self.chroma_client = chromadb.PersistentClient(
-            path=str(self.chroma_path),
-            settings=Settings(anonymized_telemetry=False),
-        )
 
         # Get or create collection
         self.collection = self.chroma_client.get_or_create_collection(
@@ -56,8 +61,15 @@ class FrameIndexer:
             metadata={"hnsw:space": "cosine"},
         )
 
-        # Load embedding model
-        self.embedder = SentenceTransformer(embedding_model)
+        # Load embedding model (lazy load to avoid startup delay)
+        self._embedding_model_name = embedding_model
+        self._embedder = None
+
+    @property
+    def embedder(self):
+        if self._embedder is None:
+            self._embedder = SentenceTransformer(self._embedding_model_name)
+        return self._embedder
 
     def _init_sqlite(self):
         """Initialize SQLite database schema."""
