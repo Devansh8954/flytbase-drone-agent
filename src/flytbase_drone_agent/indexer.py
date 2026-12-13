@@ -269,80 +269,89 @@ class FrameIndexer:
         limit: int = 100,
     ) -> list[VideoFrame]:
         """Search frames by object properties."""
-        query = "SELECT DISTINCT f.* FROM frames f JOIN frame_objects o ON f.frame_index = o.frame_index WHERE 1=1"
-        params = []
+        try:
+            query = "SELECT DISTINCT f.* FROM frames f JOIN frame_objects o ON f.frame_index = o.frame_index WHERE 1=1"
+            params = []
 
-        if object_type:
-            query += " AND o.object_type = ?"
-            params.append(object_type)
-        if vehicle_type:
-            query += " AND o.vehicle_type = ?"
-            params.append(vehicle_type)
-        if color:
-            query += " AND o.color = ?"
-            params.append(color)
-        if make_model:
-            query += " AND o.make_model LIKE ?"
-            params.append(f"%{make_model}%")
-        if location:
-            query += " AND o.location_name = ?"
-            params.append(location)
+            if object_type:
+                query += " AND o.object_type = ?"
+                params.append(object_type)
+            if vehicle_type:
+                query += " AND o.vehicle_type = ?"
+                params.append(vehicle_type)
+            if color:
+                query += " AND o.color = ?"
+                params.append(color)
+            if make_model:
+                query += " AND o.make_model LIKE ?"
+                params.append(f"%{make_model}%")
+            if location:
+                query += " AND o.location_name = ?"
+                params.append(location)
 
-        query += " ORDER BY f.timestamp LIMIT ?"
-        params.append(limit)
+            query += " ORDER BY f.timestamp LIMIT ?"
+            params.append(limit)
 
-        with self._get_db() as conn:
-            rows = conn.execute(query, params).fetchall()
+            with self._get_db() as conn:
+                rows = conn.execute(query, params).fetchall()
 
-        return [self._row_to_frame(row) for row in rows]
+            return [self._row_to_frame(row) for row in rows]
+        except Exception:
+            return []
 
     def search_by_alert(
         self, severity: str | None = None, rule_name: str | None = None, limit: int = 100
     ) -> list[Alert]:
         """Search alerts by criteria."""
-        query = "SELECT * FROM alerts WHERE 1=1"
-        params = []
+        try:
+            query = "SELECT * FROM alerts WHERE 1=1"
+            params = []
 
-        if severity:
-            query += " AND severity = ?"
-            params.append(severity)
-        if rule_name:
-            query += " AND rule_name = ?"
-            params.append(rule_name)
+            if severity:
+                query += " AND severity = ?"
+                params.append(severity)
+            if rule_name:
+                query += " AND rule_name = ?"
+                params.append(rule_name)
 
-        query += " ORDER BY timestamp DESC LIMIT ?"
-        params.append(limit)
+            query += " ORDER BY timestamp DESC LIMIT ?"
+            params.append(limit)
 
-        with self._get_db() as conn:
-            rows = conn.execute(query, params).fetchall()
+            with self._get_db() as conn:
+                rows = conn.execute(query, params).fetchall()
 
-        return [self._row_to_alert(row) for row in rows]
+            return [self._row_to_alert(row) for row in rows]
+        except Exception:
+            return []
 
     def semantic_search(self, query: str, limit: int = 10) -> list[SearchResult]:
         """Semantic search using vector embeddings."""
-        query_embedding = self.embedder.encode(query).tolist()
+        try:
+            query_embedding = self.embedder.encode(query).tolist()
 
-        results = self.collection.query(
-            query_embeddings=[query_embedding],
-            n_results=limit,
-        )
+            results = self.collection.query(
+                query_embeddings=[query_embedding],
+                n_results=limit,
+            )
 
-        search_results = []
-        if results["ids"]:
-            for i, frame_id in enumerate(results["ids"][0]):
-                frame_index = int(frame_id.split("_")[1])
-                frame = self.get_frame(frame_index)
-                if frame:
-                    score = 1 - results["distances"][0][i]  # Convert distance to similarity
-                    search_results.append(
-                        SearchResult(
-                            frame=frame,
-                            score=score,
-                            match_type="semantic",
+            search_results = []
+            if results["ids"]:
+                for i, frame_id in enumerate(results["ids"][0]):
+                    frame_index = int(frame_id.split("_")[1])
+                    frame = self.get_frame(frame_index)
+                    if frame:
+                        score = 1 - results["distances"][0][i]  # Convert distance to similarity
+                        search_results.append(
+                            SearchResult(
+                                frame=frame,
+                                score=score,
+                                match_type="semantic",
+                            )
                         )
-                    )
 
-        return search_results
+            return search_results
+        except Exception:
+            return []
 
     def get_frame(self, frame_index: int) -> VideoFrame | None:
         """Get a single frame by index."""
@@ -358,67 +367,84 @@ class FrameIndexer:
 
     def get_frames_for_object(self, object_id: str) -> list[VideoFrame]:
         """Get all frames containing a specific object."""
-        with self._get_db() as conn:
-            rows = conn.execute(
-                """
-                SELECT f.* FROM frames f
-                JOIN frame_objects o ON f.frame_index = o.frame_index
-                WHERE o.object_id = ?
-                ORDER BY f.timestamp
-                """,
-                (object_id,),
-            ).fetchall()
+        try:
+            with self._get_db() as conn:
+                rows = conn.execute(
+                    """
+                    SELECT f.* FROM frames f
+                    JOIN frame_objects o ON f.frame_index = o.frame_index
+                    WHERE o.object_id = ?
+                    ORDER BY f.timestamp
+                    """,
+                    (object_id,),
+                ).fetchall()
 
-        return [self._row_to_frame(row) for row in rows]
+            return [self._row_to_frame(row) for row in rows]
+        except Exception:
+            return []
 
     def get_object_timeline(self, object_id: str) -> list[dict]:
         """Get timeline of an object across frames."""
-        with self._get_db() as conn:
-            rows = conn.execute(
-                """
-                SELECT frame_index, timestamp, location_name, object_type, vehicle_type, color, make_model
-                FROM frame_objects
-                WHERE object_id = ?
-                ORDER BY frame_index
-                """,
-                (object_id,),
-            ).fetchall()
+        try:
+            with self._get_db() as conn:
+                rows = conn.execute(
+                    """
+                    SELECT frame_index, timestamp, location_name, object_type, vehicle_type, color, make_model
+                    FROM frame_objects
+                    WHERE object_id = ?
+                    ORDER BY frame_index
+                    """,
+                    (object_id,),
+                ).fetchall()
 
-        return [dict(row) for row in rows]
+            return [dict(row) for row in rows]
+        except Exception:
+            return []
 
     def get_statistics(self) -> dict[str, Any]:
         """Get index statistics."""
-        with self._get_db() as conn:
-            stats = {}
-            stats["total_frames"] = conn.execute("SELECT COUNT(*) FROM frames").fetchone()[0]
-            stats["total_objects"] = conn.execute("SELECT COUNT(*) FROM frame_objects").fetchone()[0]
-            stats["total_alerts"] = conn.execute("SELECT COUNT(*) FROM alerts").fetchone()[0]
+        try:
+            with self._get_db() as conn:
+                stats = {}
+                stats["total_frames"] = conn.execute("SELECT COUNT(*) FROM frames").fetchone()[0]
+                stats["total_objects"] = conn.execute("SELECT COUNT(*) FROM frame_objects").fetchone()[0]
+                stats["total_alerts"] = conn.execute("SELECT COUNT(*) FROM alerts").fetchone()[0]
 
-            # Object type breakdown
-            obj_types = conn.execute(
-                "SELECT object_type, COUNT(*) FROM frame_objects GROUP BY object_type"
-            ).fetchall()
-            stats["objects_by_type"] = {row[0]: row[1] for row in obj_types}
+                # Object type breakdown
+                obj_types = conn.execute(
+                    "SELECT object_type, COUNT(*) FROM frame_objects GROUP BY object_type"
+                ).fetchall()
+                stats["objects_by_type"] = {row[0]: row[1] for row in obj_types}
 
-            # Location breakdown
-            locations = conn.execute(
-                "SELECT location_name, COUNT(*) FROM frame_objects GROUP BY location_name"
-            ).fetchall()
-            stats["objects_by_location"] = {row[0]: row[1] for row in locations}
+                # Location breakdown
+                locations = conn.execute(
+                    "SELECT location_name, COUNT(*) FROM frame_objects GROUP BY location_name"
+                ).fetchall()
+                stats["objects_by_location"] = {row[0]: row[1] for row in locations}
 
-            # Alert severity breakdown
-            alerts = conn.execute(
-                "SELECT severity, COUNT(*) FROM alerts GROUP BY severity"
-            ).fetchall()
-            stats["alerts_by_severity"] = {row[0]: row[1] for row in alerts}
+                # Alert severity breakdown
+                alerts = conn.execute(
+                    "SELECT severity, COUNT(*) FROM alerts GROUP BY severity"
+                ).fetchall()
+                stats["alerts_by_severity"] = {row[0]: row[1] for row in alerts}
 
-            # Time range
-            time_range = conn.execute(
-                "SELECT MIN(timestamp), MAX(timestamp) FROM frames"
-            ).fetchone()
-            stats["time_range"] = {"start": time_range[0], "end": time_range[1]}
+                # Time range
+                time_range = conn.execute(
+                    "SELECT MIN(timestamp), MAX(timestamp) FROM frames"
+                ).fetchone()
+                stats["time_range"] = {"start": time_range[0] or "", "end": time_range[1] or ""}
 
-        return stats
+            return stats
+        except Exception:
+            return {
+                "total_frames": 0,
+                "total_objects": 0,
+                "total_alerts": 0,
+                "objects_by_type": {},
+                "objects_by_location": {},
+                "alerts_by_severity": {},
+                "time_range": {"start": "", "end": ""},
+            }
 
     def _row_to_frame(self, row: sqlite3.Row) -> VideoFrame:
         """Convert database row to VideoFrame."""
